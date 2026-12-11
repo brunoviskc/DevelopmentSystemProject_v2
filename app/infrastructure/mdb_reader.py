@@ -11,6 +11,7 @@ from app.config import (
     ACCESS_ODBC_DRIVER,
     ALLOWED_EXTENSIONS,
     MAX_UPLOAD_SIZE_BYTES,
+    WORK_BASE_COLUMNS,
     WORK_COLUMNS,
 )
 
@@ -47,13 +48,17 @@ def ler_tabelas_mdb(caminho_arquivo: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
             f"Falha ao ler o banco Access '{caminho_arquivo.name}': {exc}"
         ) from exc
 
-    if len(df_work.columns) != len(WORK_COLUMNS):
+    if len(df_work.columns) == len(WORK_BASE_COLUMNS):
+        df_work.columns = WORK_BASE_COLUMNS
+        df_work["Item"] = None
+    elif len(df_work.columns) == len(WORK_COLUMNS):
+        df_work.columns = WORK_COLUMNS
+    else:
         raise MdbInvalidFormatError(
             f"A tabela WORK possui {len(df_work.columns)} colunas; "
-            f"eram esperadas {len(WORK_COLUMNS)}."
+            f"eram esperadas {len(WORK_BASE_COLUMNS)} ou {len(WORK_COLUMNS)}."
         )
 
-    df_work.columns = WORK_COLUMNS
     return df_work, df_status
 
 

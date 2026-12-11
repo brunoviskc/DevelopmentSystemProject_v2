@@ -36,6 +36,16 @@ def _normalizar_cor(cor: str | None) -> str | None:
     return limpa or None
 
 
+def _normalizar_item(valor) -> int | None:
+    if valor is None or isinstance(valor, bool) or pd.isna(valor):
+        return None
+    try:
+        numero = int(float(str(valor).strip()))
+    except (ValueError, TypeError):
+        return None
+    return numero if numero > 0 else None
+
+
 def _filtrar_perfis_base(df_work: pd.DataFrame) -> pd.DataFrame:
     mascara_incluir = df_work["Codigo"].astype(str).str.contains(
         _regex_or(PERFIL_CODIGO_INCLUIR), case=False, na=False
@@ -134,13 +144,17 @@ def extrair_modulos(df_work: pd.DataFrame) -> tuple[list[dict], float]:
     if df_mod.empty:
         return [], 0.0
 
+    if "Item" not in df_mod.columns:
+        df_mod["Item"] = None
+
     df_mod = df_mod[
-        ["Codigo", "Quantidade", "Largura", "Profundidade", "Altura", "Preco"]
+        ["Codigo", "Quantidade", "Largura", "Profundidade", "Altura", "Preco", "Item"]
     ].reset_index(drop=True)
     valor_total_modulos = round(float(df_mod["Preco"].fillna(0).sum()), 2)
 
     itens = [
         {
+            "item": _normalizar_item(row.Item),
             "codigo": str(row.Codigo).strip(),
             "quantidade": int(row.Quantidade),
             "largura": int(row.Largura),
@@ -150,6 +164,7 @@ def extrair_modulos(df_work: pd.DataFrame) -> tuple[list[dict], float]:
         }
         for row in df_mod.itertuples(index=False)
     ]
+    itens.sort(key=lambda m: (m["item"] is None, m["item"] or 0))
     return itens, valor_total_modulos
 
 
@@ -393,7 +408,7 @@ def extrair_perfis_e_cor_puxador(
         df_tipo_4["Descricao"].str.contains("SAPATEIRA", case=False, na=False), "Largura"
     ] += PERFIL_SAPATEIRA_ACRESCIMO_MM
 
-    mascara_z = df_tipo_4["Codigo"].str.contains("_Z_", case=False, na=False)
+    mascara_z = df_tipo_4["Codigo"].str.contains(r"_Z(?:_|$)", case=False, na=False, regex=True)
     df_z = df_tipo_4[mascara_z][["Codigo", "Descricao", "Quantidade", "Altura"]].rename(
         columns={"Altura": "Largura"}
     )
@@ -455,6 +470,7 @@ def extrair_portas_e_frentes_mdf(
     total = len(registros)
 
     agrupados: dict[tuple, int] = {}
+    itens_por_chave: dict[tuple, set[int]] = {}
 
     for idx, row in enumerate(registros):
         if row.Tipo != 1:
@@ -497,6 +513,9 @@ def extrair_portas_e_frentes_mdf(
         agrupados[chave] = agrupados.get(chave, 0) + (
             int(row.Quantidade) if pd.notna(row.Quantidade) else 1
         )
+        item_num = _normalizar_item(getattr(row, "Item", None))
+        if item_num is not None:
+            itens_por_chave.setdefault(chave, set()).add(item_num)
 
     ordenados = sorted(
         agrupados.items(),
@@ -514,6 +533,7 @@ def extrair_portas_e_frentes_mdf(
             "espessura": chave[5],
             "material": chave[6],
             "perfil": chave[7],
+            "itens": sorted(itens_por_chave.get(chave, set())),
         }
         for chave, qtd in ordenados
     ]
@@ -578,7 +598,9 @@ def extrair_portas_perfil(
             "ESPECIAL", cor_aplicada, regex=False
         )
 
-    portas_x = pedidos[pedidos["Codigo"].str.contains("_X_", case=False, na=False)].copy()
+    portas_x = pedidos[
+        pedidos["Codigo"].str.contains(r"_X(?:_|$)", case=False, na=False, regex=True)
+    ].copy()
     if not portas_x.empty:
         portas_x["Altura"] = 0
         portas_x["Quantidade"] = (portas_x["Quantidade"] // 2).clip(lower=1)
@@ -586,7 +608,11 @@ def extrair_portas_perfil(
             portas_x["Descricao"].astype(str).str.replace(" EM X", "", regex=False).str.strip()
         )
         portas_x["Codigo"] = (
-            portas_x["Codigo"].astype(str).str.replace("_X_", "_", regex=False).str.strip()
+            portas_x["Codigo"]
+            .astype(str)
+            .str.replace(r"_X_", "_", case=False, regex=True)
+            .str.replace(r"_X$", "", case=False, regex=True)
+            .str.strip()
         )
         portas_x = portas_x.groupby("ID", as_index=False).agg(
             {
@@ -598,7 +624,9 @@ def extrair_portas_perfil(
             }
         )
 
-    portas_z = pedidos[pedidos["Codigo"].str.contains("_Z_", case=False, na=False)].copy()
+    portas_z = pedidos[
+        pedidos["Codigo"].str.contains(r"_Z(?:_|$)", case=False, na=False, regex=True)
+    ].copy()
     if not portas_z.empty:
         portas_z["Largura"] = 0
         portas_z["Quantidade"] = (portas_z["Quantidade"] // 2).clip(lower=1)
@@ -610,7 +638,11 @@ def extrair_portas_perfil(
             .str.strip()
         )
         portas_z["Codigo"] = (
-            portas_z["Codigo"].astype(str).str.replace("_Z_", "_", regex=False).str.strip()
+            portas_z["Codigo"]
+            .astype(str)
+            .str.replace(r"_Z_", "_", case=False, regex=True)
+            .str.replace(r"_Z$", "", case=False, regex=True)
+            .str.strip()
         )
         portas_z = portas_z.groupby("ID", as_index=False).agg(
             {
@@ -646,6 +678,18 @@ def extrair_portas_perfil(
         for row in df_vidro.itertuples(index=False)
     }
 
+    item_por_id: dict[int, int] = {}
+    if "Item" in df_work.columns:
+        for row_id, row_item in df_work[["ID", "Item"]].itertuples(index=False, name=None):
+            if pd.isna(row_id):
+                continue
+            id_int = int(row_id)
+            if id_int in item_por_id:
+                continue
+            item_num = _normalizar_item(row_item)
+            if item_num is not None:
+                item_por_id[id_int] = item_num
+
     itens = []
     for row in portas_final.itertuples(index=False):
         id_porta = int(row.ID)
@@ -672,6 +716,7 @@ def extrair_portas_perfil(
         itens.append(
             {
                 "id": id_porta,
+                "item": item_por_id.get(id_porta),
                 "codigo": str(row.Codigo).strip(),
                 "descricao": re.sub(r"\s+", " ", str(row.Descricao).strip()),
                 "quantidade": int(row.Quantidade),
@@ -680,4 +725,5 @@ def extrair_portas_perfil(
                 "acabamento": acabamento,
             }
         )
+    itens.sort(key=lambda p: (p["item"] is None, p["item"] or 0, p["id"]))
     return itens, tem_vidro_especial

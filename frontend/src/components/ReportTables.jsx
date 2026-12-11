@@ -36,9 +36,14 @@ function EmptyState({ mensagem }) {
   return <div className="text-muted text-center py-4 small">{mensagem}</div>;
 }
 
+function formatarItensModulo(itens) {
+  return itens && itens.length > 0 ? itens.join(', ') : '—';
+}
+
 export function ModulosTable({ modulos, valorTotal, filtro, ocultarValores = false, onImprimir }) {
+  const possuiItem = modulos.some((m) => m.item != null);
   const itens = modulos.filter((m) =>
-    `${m.codigo} ${m.largura} ${m.profundidade} ${m.altura}`
+    `${m.item ?? ''} ${m.codigo} ${m.largura} ${m.profundidade} ${m.altura}`
       .toLowerCase()
       .includes(filtro.toLowerCase()),
   );
@@ -61,7 +66,7 @@ export function ModulosTable({ modulos, valorTotal, filtro, ocultarValores = fal
           <table className="table table-hover table-sm align-middle mb-0">
             <thead>
               <tr>
-                <th>#</th>
+                <th>{possuiItem ? 'Item' : '#'}</th>
                 <th>Código</th>
                 <th className="text-center">Qtd</th>
                 <th className="text-end">Largura (mm)</th>
@@ -72,8 +77,18 @@ export function ModulosTable({ modulos, valorTotal, filtro, ocultarValores = fal
             </thead>
             <tbody>
               {itens.map((item, index) => (
-                <tr key={`${item.codigo}-${index}`}>
-                  <td className="text-muted tabular-nums">{index + 1}</td>
+                <tr key={`${item.item ?? 'sem-item'}-${item.codigo}-${index}`}>
+                  <td className="text-muted tabular-nums">
+                    {possuiItem ? (
+                      item.item != null ? (
+                        <span className="badge text-bg-dark tabular-nums">{item.item}</span>
+                      ) : (
+                        '—'
+                      )
+                    ) : (
+                      index + 1
+                    )}
+                  </td>
                   <td className="fw-semibold">{item.codigo}</td>
                   <td className="text-center tabular-nums">{formatarInteiro(item.quantidade)}</td>
                   <td className="text-end tabular-nums">{formatarInteiro(item.largura)}</td>
@@ -263,7 +278,9 @@ export function FerragensTable({ ferragens, resumo, filtro, onImprimir }) {
 
 export function PerfisTable({ perfis, totalPecas, filtro, onImprimir }) {
   const itens = perfis.filter((p) =>
-    `${p.codigo} ${p.descricao} ${p.largura}`.toLowerCase().includes(filtro.toLowerCase()),
+    `${p.codigo} ${p.descricao} ${p.largura}`
+      .toLowerCase()
+      .includes(filtro.toLowerCase()),
   );
 
   return (
@@ -313,7 +330,7 @@ export function PerfisTable({ perfis, totalPecas, filtro, onImprimir }) {
 
 export function PortasMdfTable({ portasMdf, resumo, filtro, onImprimir }) {
   const itens = portasMdf.filter((p) =>
-    `${p.tipo} ${p.codigo} ${p.descricao} ${p.material || ''} ${p.perfil || ''}`
+    `${(p.itens || []).join(' ')} ${p.tipo} ${p.codigo} ${p.descricao} ${p.material || ''} ${p.perfil || ''}`
       .toLowerCase()
       .includes(filtro.toLowerCase()),
   );
@@ -332,6 +349,7 @@ export function PortasMdfTable({ portasMdf, resumo, filtro, onImprimir }) {
           <table className="table table-hover table-sm align-middle mb-0">
             <thead>
               <tr>
+                <th className="text-center text-nowrap">Item</th>
                 <th className="text-nowrap">Tipo</th>
                 <th>Descrição</th>
                 <th className="text-nowrap">Material (MDF)</th>
@@ -345,6 +363,9 @@ export function PortasMdfTable({ portasMdf, resumo, filtro, onImprimir }) {
             <tbody>
               {itens.map((item, idx) => (
                 <tr key={`${item.codigo}-${item.altura}-${item.largura}-${idx}`}>
+                  <td className="text-center tabular-nums fw-semibold">
+                    {formatarItensModulo(item.itens)}
+                  </td>
                   <td className="text-nowrap">
                     <span
                       className={`badge ${item.tipo === 'PORTA' ? 'text-bg-success' : 'text-bg-primary'}`}
@@ -382,7 +403,7 @@ export function PortasMdfTable({ portasMdf, resumo, filtro, onImprimir }) {
 
 export function PortasVerticaleTable({ portasPerfil, totalPortas, filtro, onImprimir }) {
   const itens = portasPerfil.filter((p) =>
-    `${p.id} ${p.codigo} ${p.descricao} ${p.acabamento || ''}`
+    `${p.item ?? ''} ${p.id} ${p.codigo} ${p.descricao} ${p.acabamento || ''}`
       .toLowerCase()
       .includes(filtro.toLowerCase()),
   );
@@ -401,6 +422,7 @@ export function PortasVerticaleTable({ portasPerfil, totalPortas, filtro, onImpr
           <table className="table table-hover table-sm align-middle mb-0">
             <thead>
               <tr>
+                <th className="text-center text-nowrap">Item</th>
                 <th>ID</th>
                 <th>Perfil</th>
                 <th>Acabamento (Vidro / MDF)</th>
@@ -412,6 +434,13 @@ export function PortasVerticaleTable({ portasPerfil, totalPortas, filtro, onImpr
             <tbody>
               {itens.map((item) => (
                 <tr key={item.id}>
+                  <td className="text-center tabular-nums">
+                    {item.item != null ? (
+                      <span className="badge text-bg-dark tabular-nums">{item.item}</span>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
                   <td className="text-muted tabular-nums">#{item.id}</td>
                   <td>
                     <div className="fw-semibold">{item.descricao}</div>

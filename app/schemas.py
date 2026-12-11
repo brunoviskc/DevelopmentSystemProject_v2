@@ -61,6 +61,10 @@ class ResumoProjeto(BaseModel):
 
 
 class ModuloItem(BaseModel):
+    item: int | None = Field(
+        default=None,
+        description="Número do item/módulo na produção (coluna Item do .MDB).",
+    )
     codigo: str
     quantidade: int
     largura: int
@@ -133,10 +137,18 @@ class PortaMdfItem(BaseModel):
         default=None,
         description="Perfil/puxador vinculado à peça, quando aplicável.",
     )
+    itens: list[int] = Field(
+        default_factory=list,
+        description="Números dos módulos (coluna Item) aos quais esta peça pertence.",
+    )
 
 
 class PortaPerfilItem(BaseModel):
     id: int
+    item: int | None = Field(
+        default=None,
+        description="Número do módulo (coluna Item) ao qual esta porta Verticale pertence.",
+    )
     codigo: str
     descricao: str
     quantidade: int

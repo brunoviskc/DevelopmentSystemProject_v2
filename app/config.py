@@ -23,7 +23,7 @@ ALLOWED_EXTENSIONS = (".mdb", ".accdb")
 MAX_UPLOAD_SIZE_BYTES = int(os.getenv("MAX_UPLOAD_SIZE_MB", "50")) * 1024 * 1024
 
 # Estrutura esperada da tabela WORK
-WORK_COLUMNS = [
+WORK_BASE_COLUMNS = [
     "Progressivo",
     "ID",
     "Nivel",
@@ -37,6 +37,7 @@ WORK_COLUMNS = [
     "Altura",
     "Preco",
 ]
+WORK_COLUMNS = [*WORK_BASE_COLUMNS, "Item"]
 
 # Regras de negócio: Módulos (Tipo 0)
 MODULO_DESCRICAO_EXCLUIR = ("GEOMETRIA", "BANCADA", "PERFIL")
@@ -97,6 +98,14 @@ PORTA_MDF_DESCRICAO_EXCLUIR = (
 )
 
 # Regras de negócio: Portas em Perfil (Verticale)
-PORTA_PERFIL_CODIGO_INCLUIR = ("3446", "VIDRO", "VEGAS", "DONOSTIA", "NEO 22")
+PORTA_PERFIL_CODIGO_INCLUIR = (
+    "3446",
+    "PERFIL_3345_X",
+    "PERFIL_3345_Z",
+    "VIDRO",
+    "VEGAS",
+    "DONOSTIA",
+    "NEO 22",
+)
 PORTA_VIDRO_DESCRICAO_FILTRO = "VIDRO"
 PORTA_VIDRO_ESPESSURAS_REMOVER = (" 4MM", " 6MM", " 8MM")
